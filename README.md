@@ -195,16 +195,7 @@ The transition from a single-cycle processor to a pipelined architecture was the
 
 - Sarah Harris & David Harris — *Digital Design and Computer Architecture: RISC-V Edition*
 - [The RISC-V Instruction Set Manual](https://riscv.org/technical/specifications/)
-- Xilinx Vivado Design Suite Documentation
 
----
-
-## Author
-
-**Hemanth**
-Designed and implemented as part of an in-depth exploration of computer architecture and digital design, using Verilog HDL and Xilinx Vivado simulation tools.
-
----
 
 <div align="center">
 
