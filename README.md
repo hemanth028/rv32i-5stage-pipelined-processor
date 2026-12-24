@@ -61,7 +61,7 @@ This is my 5-stage RV32I processor (IF → ID → EX → MEM → WB). It handles
 
 ### Exclusions
 
-I went through every missed item in the report. My testbench only generates legal instructions, so these can never be hit. I excluded them in `exclude.do`, with a comment for each.
+I went through every missed item in the report. My testbench only generates legal instructions, so these can never be hit. I excluded them in `exclude.do`.
 
 | What I excluded | Why |
 |---|---|
