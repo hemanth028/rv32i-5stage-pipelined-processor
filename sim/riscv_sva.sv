@@ -12,59 +12,33 @@ module riscv_sva(
     default disable iff (!rst);
 
     // Check whether the pipeline is handled correctly during a load-use hazard
-    load_stall_check : assert property (
-        StallF |-> (StallD && FlushE)
-    );
+    load_stall_check : assert property (StallF |-> (StallD && FlushE));
 
     // PC should remain unchanged when the fetch stage is stalled
-    pc_hold_check : assert property (
-        StallF |=> $stable(PCF)
-    );
+    pc_hold_check : assert property (StallF |=> $stable(PCF));
 
     // Stall should normally last for only one cycle
-    stall_duration_check : assert property (
-        StallF |=> !StallF
-    );
+    stall_duration_check : assert property (StallF |=> !StallF);
 
     // When a branch is taken, the wrong instructions must be flushed
-    branch_flush_check : assert property (
-        PCSrcBranchE |-> (FlushD && FlushE)
-    );
+    branch_flush_check : assert property (PCSrcBranchE |-> (FlushD && FlushE));
 
     // After taking a branch, PC should point to the target address
-    branch_target_check : assert property (
-        PCSrcBranchE |=> PCF == $past(PCTargetE)
-    );
+    branch_target_check : assert property (PCSrcBranchE |=> PCF == $past(PCTargetE));
 
     // Forward operand A from the memory stage when there is a dependency
-    forward_a_from_mem : assert property (
-        RegWriteM && (RdM != 0) && (RdM == Rs1E)
-        |-> ForwardAE == 2'b10
-    );
+    forward_a_from_mem : assert property (RegWriteM && (RdM != 0) && (RdM == Rs1E)|-> ForwardAE == 2'b10);
 
     // Forward operand B from the memory stage when there is a dependency
-    forward_b_from_mem : assert property (
-        RegWriteM && (RdM != 0) && (RdM == Rs2E)
-        |-> ForwardBE == 2'b10
-    );
+    forward_b_from_mem : assert property (RegWriteM && (RdM != 0) && (RdM == Rs2E)|-> ForwardBE == 2'b10);
 
     // Forward operand A from the write-back stage if memory stage has no priority
-    forward_a_from_wb : assert property (
-        RegWriteW && (RdW != 0) && (RdW == Rs1E) &&
-        !(RegWriteM && (RdM == Rs1E))
-        |-> ForwardAE == 2'b01
-    );
+    forward_a_from_wb : assert property (RegWriteW && (RdW != 0) && (RdW == Rs1E) &&!(RegWriteM && (RdM == Rs1E))|-> ForwardAE == 2'b01);
 
     // Forward operand B from the write-back stage if memory stage has no priority
-    forward_b_from_wb : assert property (
-        RegWriteW && (RdW != 0) && (RdW == Rs2E) &&
-        !(RegWriteM && (RdM == Rs2E))
-        |-> ForwardBE == 2'b01
-    );
+    forward_b_from_wb : assert property (RegWriteW && (RdW != 0) && (RdW == Rs2E) &&!(RegWriteM && (RdM == Rs2E))|-> ForwardBE == 2'b01);
 
     // PC must always be aligned to a 4-byte instruction boundary
-    pc_alignment_check : assert property (
-        PCF[1:0] == 2'b00
-    );
+    pc_alignment_check : assert property (PCF[1:0] == 2'b00);
 
 endmodule
