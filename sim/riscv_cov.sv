@@ -61,7 +61,5 @@ class riscv_cov extends uvm_component;
 		end
 	endtask
 
-	function void report_phase(uvm_phase phase);
-		`uvm_info("COV", $sformatf("instr = %0.2f%%  hazard = %0.2f%%",cg_instr.get_coverage(), cg_hazard.get_coverage()), UVM_NONE)
-	endfunction
+
 endclass
