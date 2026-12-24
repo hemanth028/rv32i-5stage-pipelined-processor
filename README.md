@@ -6,15 +6,13 @@
 
 <img src="https://img.shields.io/badge/RISC--V-RV32I-blue?style=for-the-badge&logo=riscv&logoColor=white" />
 <img src="https://img.shields.io/badge/HDL-Verilog-orange?style=for-the-badge" />
-<img src="https://img.shields.io/badge/Simulation-Vivado-red?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Verification-SystemVerilog%20UVM-purple?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Simulator-QuestaSim%2010.7c-red?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Pipeline-5--Stage-green?style=for-the-badge" />
-<img src="https://img.shields.io/badge/Status-Verified-brightgreen?style=for-the-badge" />
 
 # RV32I 5-Stage Pipelined RISC-V Processor
 
-**A fully verified, hazard-resilient 32-bit RISC-V processor implementation in Verilog HDL**
-
-[Overview](#-overview) · [Architecture](#-pipeline-architecture) · [Features](#-implemented-isa-features) · [Hazard Handling](#-hazard-handling) · [Verification](#-verification) · [Structure](#-repository-structure) · [Lessons Learned](#-lessons-learned) · [Future Work](#-future-improvements)
+**A 32-bit pipelined RISC-V processor in Verilog, verified with a UVM testbench**
 
 </div>
 
@@ -22,183 +20,152 @@
 
 ## Overview
 
-This project is a complete Verilog implementation of an **RV32I 5-stage pipelined RISC-V processor**, built from scratch to explore the fundamentals of modern processor microarchitecture. It covers the full design flow — from instruction fetch to register writeback — with proper handling of data hazards, control hazards, and pipeline stalls.
+A 5-stage (IF → ID → EX → MEM → WB) RV32I processor with data forwarding, load-use stalling and pipeline flushing, together with a UVM environment that checks it against a reference model.
 
-Developed as an in-depth study of computer architecture, the design prioritizes correctness, clarity, and performance-oriented techniques.
+## Pipeline
 
-**Key highlights:**
+| Stage | What it does |
+|---|---|
+| IF | PC update, instruction memory read |
+| ID | Register read, immediate generation, control decode |
+| EX | ALU, branch decision, jump target, forwarding muxes |
+| MEM | Byte, halfword and word loads and stores |
+| WB | Writes ALU result, load data or PC+4 to the register file |
 
-- Classic 5-stage pipeline: IF → ID → EX → MEM → WB
-- Full data forwarding (MEM→EX, WB→EX) to minimize stalls
-- Load-use hazard detection with automatic pipeline stalling
-- Control hazard resolution via pipeline flushing at the EX stage
-- Complete RV32I base integer instruction set support
-- Functional verification across 10 targeted test cases — all passing
+## Instructions Implemented
 
----
+- R-type: `ADD SUB AND OR XOR SLL SRL SRA SLT SLTU`
+- I-type: `ADDI ANDI ORI XORI SLTI SLTIU SLLI SRLI SRAI`
+- Loads and stores: `LB LH LW LBU LHU SB SH SW`
+- Branches and jumps: `BEQ BNE BLT BGE BLTU BGEU JAL JALR`
+- Upper immediate: `LUI AUIPC`
 
-## Pipeline Architecture
-
-```
- ┌─────────────────────────────────────────────────────────────────────┐
- │                    5-Stage Pipeline Datapath                        │
- └─────────────────────────────────────────────────────────────────────┘
-
-  ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │    IF    │───▶│    ID    │───▶│    EX    │───▶│   MEM    │───▶│    WB  │
-  │          │    │          │    │          │    │          │    │          │
-  │ PC Update│    │ Decode   │    │ ALU Ops  │    │ LW / SW  │    │ Reg Write│
-  │ Inst Mem │    │ Reg Read │    │ Branch   │    │ Data Mem │    │ ALU / Ld │
-  │ PC + 4   │    │ Imm Gen  │    │ Jmp Tgt  │    │ Interface│    │ PC+4 Ret │
-  │          │    │ Ctrl Sig │    │ Fwd Mux  │    │          │    │          │
-  └──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘
-       │               │               │
-       │         ┌─────▼─────┐   ┌─────▼──────────────────────┐
-       │         │  Hazard   │   │      Forwarding Unit       │
-       └──────▶  │ Detection │  │   MEM→EX  │  WB→EX         │ 
-                 │   Unit    │   └────────────────────────────┘
-                 └───────────┘
-```
-
-### Stage Breakdown
-
-| Stage | Description |
-|-------|-------------|
-| **IF** — Instruction Fetch | PC update, instruction memory read, PC+4 generation |
-| **ID** — Instruction Decode | Register file reads, immediate generation, control signal decode |
-| **EX** — Execute | ALU operations, branch comparison, JAL/JALR target calculation |
-| **MEM** — Memory Access | Load (`LW`) and store (`SW`) via data memory interface |
-| **WB** — Write Back | Result writeback: ALU result, load data, or PC+4 for jumps |
-
----
-
-## Implemented ISA Features
-
-The processor implements the full **RV32I base integer instruction set**, including arithmetic (`ADD`, `ADDI`, `SUB`), logical (`AND`, `OR`, `XOR`), shift (`SLL`, `SRL`, `SRA`), comparison (`SLT`, `SLTU`), memory (`LW`, `SW`), branch (`BEQ`, `BNE`), jump (`JAL`, `JALR`), and upper immediate (`LUI`, `AUIPC`) instructions.
-
----
+`FENCE`, `ECALL` and `EBREAK` are not implemented.
 
 ## Hazard Handling
 
-Correct pipelined execution requires resolving three classes of hazards. All three are handled in this design.
-
-### Data Forwarding — RAW Hazard Resolution
-
-Rather than stalling for every dependent instruction, the forwarding unit routes results directly from later pipeline stages back to the EX stage inputs:
-
-```
-  EX stage needs x1, but x1 is being written in MEM → forward from MEM/WB register
-  EX stage needs x1, but x1 is being written in WB  → forward from WB stage output
-```
-
-Forwarding paths implemented:
-
-```
-  MEM/WB.ALUResult  ──────▶  EX ALU Input A / B
-  WB.WriteData      ──────▶  EX ALU Input A / B
-```
-
-### Load-Use Hazard — Pipeline Stall
-
-A `LW` followed immediately by a dependent instruction cannot be resolved by forwarding alone (the data isn't available until after MEM). The hazard detection unit handles this automatically:
-
-```assembly
-lw   x1, 0(x0)      ← data available after MEM stage
-add  x2, x1, x3     ← needs x1 in EX — one cycle too early!
-```
-
-**Resolution:** IF and ID stages are stalled for one cycle; a bubble (NOP) is inserted into EX.
-
-### Control Hazard — Pipeline Flush
-
-Branches are resolved in the EX stage. If a branch is taken or a jump is encountered, the two instructions fetched after it are incorrect and must be discarded.
-
-**Resolution:** Flush logic clears the IF/ID and ID/EX pipeline registers, and the PC is redirected to the branch/jump target.
-
-
-
-## Verification
-
-The processor was verified using directed assembly test programs, targeting individual features and edge cases.
-
-| Test Case | Result |
-|-----------|--------|
-| Arithmetic Operations | ✅ PASS |
-| Data Forwarding | ✅ PASS |
-| Load-Use Hazard Handling | ✅ PASS |
-| Store Operations | ✅ PASS |
-| Branch Taken | ✅ PASS |
-| Branch Not Taken | ✅ PASS |
-| JAL Instruction | ✅ PASS |
-| JALR Instruction | ✅ PASS |
-| Register Writeback | ✅ PASS |
-| Pipeline Flush Logic | ✅ PASS |
-
-### Example Test Program
-
-```assembly
-# Arithmetic + branch test
-addi x1, x0, 10       # x1 = 10
-addi x2, x0, 20       # x2 = 20
-
-add  x3, x1, x2       # x3 = 30  (tests forwarding)
-add  x4, x3, x1       # x4 = 40  (tests forwarding)
-sub  x5, x4, x2       # x5 = 20
-
-beq  x5, x1, label    # not taken (20 ≠ 10)
-addi x6, x0, 99       # x6 = 99  (executes)
-
-label:
-addi x7, x0, 44       # x7 = 44  (executes)
-```
-
-**Expected register state after execution:**
-
-```
-x1 = 10 | x2 = 20 | x3 = 30 | x4 = 40 | x5 = 20 | x6 = 99 | x7 = 44
-```
-
-
-FOR 100 MHZ clock frequency 
-<img width="2444" height="584" alt="{492FD27A-05B3-4F17-8FB2-2F3368706562}" src="https://github.com/user-attachments/assets/7cdc1757-dab1-46ce-8590-ea1542df47e4" />
- NOTE:Implementation stratergy is set to Performance_RefinePlacements
----
-
-## Lessons Learned
-
-This project provided deep, hands-on experience across the full spectrum of processor design:
-
-- **RISC-V ISA implementation** — translating the specification into working hardware logic
-- **Datapath design** — connecting functional units across pipeline stages with correct control flow
-- **Pipeline architecture** — structuring concurrent multi-stage execution for throughput improvement
-- **Hazard mitigation** — understanding and resolving RAW, load-use, and control hazards at the microarchitecture level
-- **Verilog RTL development** — writing synthesizable, well-structured register-transfer level code
-- **Functional verification** — building directed test programs to isolate and confirm individual behaviors
-- **Debugging complex interactions** — tracing multi-cycle bugs across pipeline registers and forwarding paths
-
-The transition from a single-cycle processor to a pipelined architecture was the most impactful learning experience — it made the real cost of hazards and the elegance of forwarding solutions tangible in a way that theory alone cannot convey.
+- **Forwarding:** from the EX/MEM and MEM/WB stages to both ALU operands. The register file also bypasses a value being written back.
+- **Load-use:** one-cycle stall of IF and ID, with a bubble inserted into EX.
+- **Control:** branches and jumps are resolved in EX, and the two younger instructions are flushed.
 
 ---
 
-## Future Improvements
+## Verification Environment
 
-- **Branch Prediction** — Static and dynamic predictor with Branch Target Buffer (BTB)
-- **RV32M Extension** — Hardware multiply and divide support
-- **Cache Subsystem** — Direct-mapped or set-associative instruction/data caches
-- **Bus Interface** — APB/AHB integration for SoC compatibility
-- **Formal Verification** — UVM-based constrained-random testbench environment
-- **Performance Benchmarking** — CPI analysis and bottleneck profiling
+| Component | Role |
+|---|---|
+| Transaction | One instruction, with constraints and an encoder |
+| Sequences | Constrained-random and directed programs |
+| Driver | Loads the program during reset, then releases reset |
+| Monitor | Captures register and memory writes |
+| Scoreboard | Reference model that compares every write in order |
+| Coverage | Instruction types and hazard paths |
+| Assertions | 10 properties for stall, flush, forwarding and PC alignment |
+
+### Tests
+
+| Test | Purpose |
+|---|---|
+| `test_alu` | Random ALU, `LUI` and `AUIPC` instructions |
+| `test_mem` | Random loads and stores |
+| `test_branch` | Random branches and jumps |
+| `test_rand` | Mix of all instructions with few registers, to force hazards |
+| `test_lb` | Directed: sign extension of `LB` |
+| `test_sub` | Directed: `SUB` with two non-zero operands |
 
 ---
+
+## Coverage Results
+
+<!-- add coverage screenshot here -->
+![Coverage summary](images/coverage_summary.png)
+
+| Coverage type | Before exclusions | After exclusions |
+|---|---|---|
+| Functional (covergroups) | 100% | 100% |
+| Assertions | 100% | 100% |
+| Statements | 95.12% | 100% |
+| Branches | 95.03% | 96.40% |
+| Expressions | 84.61% | 100% |
+| Conditions | 80.55% | 100% |
+| **Total** | **92.55%** | **99.40%** |
+
+### Exclusions
+
+Every code coverage item missed before exclusions was reviewed in the report. None can be reached with the legal instructions this testbench generates. The exclusions are in `exclude.do`, each with a comment.
+
+| Excluded item | Justification |
+|---|---|
+| Decoder `default` and final `else` branches | Reached only by an illegal opcode or `funct3`/`funct7` |
+| Decoder `funct3`/`funct7` condition terms | Need an illegal encoding to toggle |
+| Decoder `PCSrc` expression | The `Zero` input is tied to 0 and the branch decision is made in EX |
+| ALU `default` | The decoder sends no other ALU code for legal instructions |
+| Data memory store `default` | There is no legal store of that size |
+| Instruction memory out-of-range fetch | Test programs never reach 1024 words |
+
+Five branches from this reviewed list are still counted as missed in the report after exclusions.
+
+Excluding these items does **not** mean that illegal instruction behaviour is verified. It is listed under limitations.
+
+---
+
+## Mutation Testing
+
+Six bugs were injected into the RTL with `` `ifdef `` to check that the testbench detects them. The clean design passes, and all six bugs were detected (seed 100).
+
+| Injected bug | Detected by |
+|---|---|
+| No forwarding from MEM to operand A | `test_alu`, `test_rand` |
+| No load-use stall | `test_mem`, `test_rand` |
+| `SUB` performs addition | `test_alu`, `test_rand`, `test_sub` |
+| No register writeback bypass | `test_alu`, `test_mem`, `test_rand` |
+| `LB` without sign extension | `test_lb` |
+| No flush on a taken branch | `test_branch`, `test_rand` |
+
+The random tests first missed two of these. `SUB` was missed because its second operand was always zero, which was fixed by reloading registers during the sequence. `LB` needed a directed test.
+
+---
+
+## Design Bugs Found and Fixed
+
+These were found by code review, compilation and directed probe tests before the UVM environment was built.
+
+- Missing `StallF` and `Branch` ports, and signals used before declaration
+- Register read returned the old value during writeback
+- `x0` could be overwritten
+- `AUIPC` did not add the PC
+- `BLTU` and `BGEU` compared as signed
+- Byte and halfword loads and stores did not work
+- Data memory had the wrong width and addressing
+
+---
+
+## How to Run
+
+Expected layout: design files in `src/`, testbench files in `verf/`. Run from `verf/`:
+
+```
+python regress.py
+vsim -c -viewcov all.ucdb -do exclude.do
+python bugs.py
+```
+
+---
+
+## Known Limitations
+
+- Illegal instructions are not verified.
+- Loads, stores and `JALR` use `x0` as the base register, so forwarding into an address is not tested.
+- Only aligned memory accesses, within 512 bytes of data memory.
+- Branches and jumps go forward only, so loops are not tested.
+- Register and memory contents are initialised by the testbench.
+
+## Future Work
+
+- Remove the limitations above
+- Branch prediction, RV32M, caches and a bus interface
 
 ## References
 
-- Sarah Harris & David Harris — *Digital Design and Computer Architecture: RISC-V Edition*
+- Sarah Harris and David Harris, *Digital Design and Computer Architecture: RISC-V Edition*
 - [The RISC-V Instruction Set Manual](https://riscv.org/technical/specifications/)
-
-
-<div align="center">
-
-If this project helped you, consider giving it a ⭐ on GitHub!
-
-</div>
