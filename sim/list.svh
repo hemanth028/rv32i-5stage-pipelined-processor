@@ -1,0 +1,17 @@
+`include "uvm_macros.svh"
+import uvm_pkg::*;
+
+`include "riscv_common.sv"
+`include "riscv_intf.sv"
+`include "riscv_tx.sv"
+`include "riscv_seq_lib.sv"
+`include "riscv_sequencer.sv"
+`include "riscv_driver.sv"
+`include "riscv_monitor.sv"
+`include "riscv_cov.sv"
+`include "riscv_scoreboard.sv"
+`include "riscv_agent.sv"
+`include "riscv_env.sv"
+`include "riscv_sva.sv"
+`include "riscv_test_lib.sv"
+`include "top_tb.sv"

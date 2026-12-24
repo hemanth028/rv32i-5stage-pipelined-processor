@@ -78,6 +78,9 @@ wire [2:0] LoadSRCD;
 // Register File Signals
 //----------------------------------------------------
 
+wire PCSrcE;
+wire PCSrcBranchE;
+wire [31:0] PCTargetE;
 wire [31:0] RD1D;
 wire [31:0] RD2D;
 wire StallF;
@@ -86,7 +89,11 @@ wire FlushE;
 wire FlushD;
 wire FlushE_branch;
 //assign FlushD       = PCSrcE;
+`ifdef BUG6
+assign FlushD = 1'b0;    // BUG6 : no flush on branch
+`else
 assign FlushD = PCSrcBranchE;
+`endif
 assign FlushE_branch = PCSrcE;
 //----------------------------------------------------
 // Immediate Extend Signal
@@ -124,7 +131,6 @@ wire JumpE;
 wire ALUSrcE;
 wire [4:0] ALUControlE;
 
-wire PCSrcE;
 wire PCTargetSrcE;
 wire PCALUSrcE;
 
@@ -216,7 +222,6 @@ assign RdD  = InstrD[11:7];
 //====================================================
 wire BranchD;
 wire BranchE;
-wire PCSrcBranchE;
 
 aludecoder u_decoder(
     .opcode(InstrD[6:0]),
@@ -343,7 +348,6 @@ wire [31:0] SrcBE;
 wire [31:0] ALUResultE;
 wire ZeroE;
 
-wire [31:0] PCTargetE;
 wire [31:0] WriteDataE;
 
 assign PCSrcBranchE =(BranchE & ZeroE) |JumpE;
@@ -428,7 +432,8 @@ data_mem u_data_mem(
     .rst(rst),
 
     .WE(MemWriteM),
-
+	.StoreSRC(StoreSRCM),
+    .LoadSRC(LoadSRCM),
     .A(ALUResultM),
 
     .WD(WriteDataM),
@@ -496,7 +501,7 @@ forwarding_unit u_forwarding(
 //inputs to the alu (forwarding logic applied)
 assign ForwardAData =(ForwardAE == 2'b00) ? RD1E :(ForwardAE == 2'b10) ? ALUResultM :ResultW;           
 assign ForwardBData =(ForwardBE == 2'b00) ? RD2E :(ForwardBE == 2'b10) ? ALUResultM :ResultW;
-assign SrcAE = ForwardAData;
+assign SrcAE = PCALUSrcE ? PCE : ForwardAData;
 assign SrcBE =(ALUSrcE)?ImmExtE:ForwardBData;
 
 //assign WriteDataE = RD2E;

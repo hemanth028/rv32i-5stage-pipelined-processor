@@ -44,7 +44,11 @@ always @(*) begin
     if(RegWriteM &&
        (RdM != 0) &&
        (RdM == Rs1E))
+`ifdef BUG1
+            ForwardAE = 2'b00;    // BUG1 : no forwarding from MEM
+`else
         ForwardAE = 2'b10;
+`endif
 
     else if(RegWriteW &&
             (RdW != 0) &&

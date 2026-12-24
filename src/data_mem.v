@@ -1,76 +1,43 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12.08.2025 16:34:12
-// Design Name: 
-// Module Name: data_mem
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
-
-
 module data_mem(
-    input clk,
-    input rst,
-    input WE,
-    input [31:0] A,
-    input [31:0] WD,
+    input         clk,
+    input         rst,
+    input         WE,
+    input  [1:0]  StoreSRC,
+    input  [2:0]  LoadSRC,
+    input  [31:0] A,
+    input  [31:0] WD,
     output reg [31:0] RD
-    );
-    reg [127:0] datamem [0:127];
-    always@(*)begin
-       // if(!WE)
-            RD=datamem[A];
-    end
-    
-    //always@(posedge clk)
-    /*
-    initial
-    begin
-        datamem[23]=10;
-        datamem[56]=9;
-        datamem[15]=15;
-    end
-    */
-   initial 
-    begin 
-        $readmemh("data_mem.mem",datamem);
-    end
-    
-    integer i;
-    always@(posedge clk)
-    begin
-//    if(!rst) begin
-//       // $readmemh("data_mem.mem",datamem);
- 
-//       for(i=0;i<64;i=i+1)
-//          begin
-//            datamem[i]<=0;
-//          end  
-//    end
-//    else
+);
+    reg [31:0] datamem [0:127];
+    initial $readmemh("data_mem.mem", datamem);
 
-        if(WE)begin
-            datamem[A]<=WD;
-            
-            //$writememh("data_mem.mem",datamem);
-        end     
-        $display("datamem=%0d",datamem[A]);
+    wire [6:0]  idx   = A[8:2];
+    wire [31:0] word  = datamem[idx];
+    wire [31:0] shift = word >> (8*A[1:0]);
+
+    always @(*) begin
+        case (LoadSRC)
+`ifdef BUG5
+            3'b000:  RD = {24'b0, shift[7:0]};    // BUG5 : LB no sign
+`else
+            3'b000:  RD = {{24{shift[7]}},  shift[7:0]};   // LB
+`endif
+            3'b001:  RD = {{16{shift[15]}}, shift[15:0]};  // LH
+            3'b100:  RD = {24'b0, shift[7:0]};             // LBU
+            3'b101:  RD = {16'b0, shift[15:0]};            // LHU
+            default: RD = word;                            // LW
+        endcase
     end
-    
-    //always@(posedge clk)begin
-    
-    //end 
-    
+
+    always @(posedge clk) begin
+        if (WE) begin
+            case (StoreSRC)
+                2'b00:   datamem[idx][8*A[1:0] +: 8] <= WD[7:0];   // SB
+                2'b01:   datamem[idx][16*A[1] +: 16] <= WD[15:0];  // SH
+                2'b10:   datamem[idx] <= WD;                       // SW
+                default: ;
+            endcase
+        end
+    end
 endmodule

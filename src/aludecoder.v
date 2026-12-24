@@ -27,6 +27,7 @@ module aludecoder(
     input[2:0] funct3,
     input Zero,
     output PCSrc,
+    output reg Branch,
     output reg PCTargetSrc,
     output reg [1:0] ResultSrc,
     output reg MemWrite,
@@ -40,7 +41,6 @@ module aludecoder(
     output reg [1:0]StoreSRC,
     output reg [2:0] LoadSRC
     );
-    reg Branch;
     assign PCSrc=(Branch&Zero)|Jump;
     always@(*)
     begin
@@ -135,16 +135,7 @@ module aludecoder(
             PCALUSrc=1'b0;
               StoreSRC=2'b00;
                //LoadSRC=3'b010;
-              if(funct3==000)
-                LoadSRC=3'b00;
-              else  if(funct3==3'b001)
-                LoadSRC=3'd1;
-              else  if(funct3==3'b010)
-                LoadSRC=3'd2;
-              else  if(funct3==3'b011)
-                LoadSRC=3'd3;
-              else  if(funct3==3'b100)
-                LoadSRC=3'd4;
+              LoadSRC=funct3;
          end
                 
          /*
@@ -180,12 +171,7 @@ module aludecoder(
                 ALUControl <= 5'b0000;//store
                  LoadSRC=3'b010;
                 
-                if(funct3==0)
-                      StoreSRC=2'b00;// SB
-                else if(funct3==1)
-                      StoreSRC=2'b01; //SH
-                else if(funct3==2)
-                      StoreSRC=2'b10;  //SW
+                StoreSRC=funct3[1:0];
             end
                      
             /*
@@ -223,9 +209,9 @@ module aludecoder(
                else if(funct3 == 3'b101)
                     ALUControl <=5'b01111; //BGE 
                else if(funct3 == 3'b110)
-                    ALUControl <=5'b01110 ; //BLTU  
+                    ALUControl <=5'b10001; //BLTU  
                else if(funct3 == 3'b111)
-                    ALUControl <=5'b01111; //BGEU 
+                    ALUControl <=5'b10010; //BGEU 
                else
                     ALUControl <=5'bxxxx; 
           end

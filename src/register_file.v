@@ -77,9 +77,13 @@ module register_file(
     */
     
     
-    assign  RD1=register[A1];
-    assign  RD2=register[A2];
-    integer i;
+`ifdef BUG4
+    assign RD1 = (A1==5'd0) ? 32'b0 : register[A1];    // BUG4 : no bypass
+`else
+ 	assign RD1 = (A1==5'd0) ? 32'b0 : (WE3 && A3==A1) ? WD3 : register[A1];
+`endif
+	assign RD2 = (A2==5'd0) ? 32'b0 : (WE3 && A3==A2) ? WD3 : register[A2];
+	integer i;
         
     always@(posedge clk )//or negedge rst)
     begin
@@ -96,11 +100,10 @@ module register_file(
 //        end
 //        else begin 
         
-          if(WE3)
-                register[A3]<=WD3;
-        end
-        
+          if(WE3 && A3 != 5'd0)         
+		  	register[A3] <= WD3;        
           
             
 //    end
+end
 endmodule

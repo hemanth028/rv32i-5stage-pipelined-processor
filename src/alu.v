@@ -31,7 +31,11 @@ module alu(
     begin
         case(ALUControl)
         5'b00000: ALUResult=SrcA+SrcB;//add
+`ifdef BUG3
+        5'b00001: ALUResult=SrcA+SrcB;    // BUG3 : sub does add
+`else
         5'b00001 :ALUResult=SrcA-SrcB;//sub 
+`endif
         5'b00010:ALUResult=SrcA&SrcB;//and
         5'b00011:ALUResult=SrcA|SrcB;//or
         5'b00100:ALUResult=SrcA^SrcB;//xor
@@ -47,6 +51,8 @@ module alu(
         5'b01110:ALUResult=($signed(SrcA)<$signed(SrcB))?32'b0:32'b1;//blt,bltu
         5'b01111:ALUResult=($signed(SrcA)>=$signed(SrcB))?32'b0:32'b1;//bge,bgeu
         5'b10000:ALUResult=SrcB;
+		5'b10001: ALUResult = (SrcA <  SrcB) ? 32'b0 : 32'b1; // bltu
+		5'b10010: ALUResult = (SrcA >= SrcB) ? 32'b0 : 32'b1; // bgeu
         default:
             ALUResult=32'b0;
         endcase

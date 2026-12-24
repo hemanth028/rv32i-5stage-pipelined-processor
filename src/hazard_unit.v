@@ -37,8 +37,13 @@ assign lwstall =
        (ResultSrcE == 2'b01) &&
        (RdE != 5'd0) &&
        ((Rs1D == RdE) || (Rs2D == RdE));
+`ifdef BUG2
+  assign StallF = 1'b0;    // BUG2 : no load stall
+  assign StallD = 1'b0;
+`else
   assign StallF=lwstall;
   assign StallD=lwstall;
+`endif
 assign FlushE = lwstall | PCSrcE;
   
   
