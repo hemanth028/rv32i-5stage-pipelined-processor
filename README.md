@@ -20,7 +20,7 @@
 
 ## Overview
 
-A 5-stage (IF → ID → EX → MEM → WB) RV32I processor with data forwarding, load-use stalling and pipeline flushing, together with a UVM environment that checks it against a reference model.
+This is my 5-stage RV32I processor (IF → ID → EX → MEM → WB). It handles hazards with forwarding, load-use stalls and flushing. I also built a UVM testbench for it, which compares the processor against a simple reference model.
 
 ## Pipeline
 
@@ -40,27 +40,6 @@ A 5-stage (IF → ID → EX → MEM → WB) RV32I processor with data forwarding
 - Branches and jumps: `BEQ BNE BLT BGE BLTU BGEU JAL JALR`
 - Upper immediate: `LUI AUIPC`
 
-`FENCE`, `ECALL` and `EBREAK` are not implemented.
-
-## Hazard Handling
-
-- **Forwarding:** from the EX/MEM and MEM/WB stages to both ALU operands. The register file also bypasses a value being written back.
-- **Load-use:** one-cycle stall of IF and ID, with a bubble inserted into EX.
-- **Control:** branches and jumps are resolved in EX, and the two younger instructions are flushed.
-
----
-
-## Verification Environment
-
-| Component | Role |
-|---|---|
-| Transaction | One instruction, with constraints and an encoder |
-| Sequences | Constrained-random and directed programs |
-| Driver | Loads the program during reset, then releases reset |
-| Monitor | Captures register and memory writes |
-| Scoreboard | Reference model that compares every write in order |
-| Coverage | Instruction types and hazard paths |
-| Assertions | 10 properties for stall, flush, forwarding and PC alignment |
 
 ### Tests
 
@@ -77,24 +56,14 @@ A 5-stage (IF → ID → EX → MEM → WB) RV32I processor with data forwarding
 
 ## Coverage Results
 
-<!-- add coverage screenshot here -->
-![Coverage summary](images/coverage_summary.png)
+<img width="1705" height="823" alt="Coverage summary" src="https://github.com/user-attachments/assets/65c45a82-10f6-453f-ad8e-7b9501a8858e" />
 
-| Coverage type | Before exclusions | After exclusions |
-|---|---|---|
-| Functional (covergroups) | 100% | 100% |
-| Assertions | 100% | 100% |
-| Statements | 95.12% | 100% |
-| Branches | 95.03% | 96.40% |
-| Expressions | 84.61% | 100% |
-| Conditions | 80.55% | 100% |
-| **Total** | **92.55%** | **99.40%** |
 
 ### Exclusions
 
-Every code coverage item missed before exclusions was reviewed in the report. None can be reached with the legal instructions this testbench generates. The exclusions are in `exclude.do`, each with a comment.
+I went through every missed item in the report. My testbench only generates legal instructions, so these can never be hit. I excluded them in `exclude.do`, with a comment for each.
 
-| Excluded item | Justification |
+| What I excluded | Why |
 |---|---|
 | Decoder `default` and final `else` branches | Reached only by an illegal opcode or `funct3`/`funct7` |
 | Decoder `funct3`/`funct7` condition terms | Need an illegal encoding to toggle |
@@ -103,17 +72,17 @@ Every code coverage item missed before exclusions was reviewed in the report. No
 | Data memory store `default` | There is no legal store of that size |
 | Instruction memory out-of-range fetch | Test programs never reach 1024 words |
 
-Five branches from this reviewed list are still counted as missed in the report after exclusions.
+Five of these branches still show as missed even after the exclusions.
 
-Excluding these items does **not** mean that illegal instruction behaviour is verified. It is listed under limitations.
+Excluding them does **not** mean illegal instructions are verified. I haven't checked that yet.
 
 ---
 
 ## Mutation Testing
 
-Six bugs were injected into the RTL with `` `ifdef `` to check that the testbench detects them. The clean design passes, and all six bugs were detected (seed 100).
+To check whether my testbench can really catch problems, I added six bugs to the RTL using `` `ifdef ``. The clean design passes and all six bugs were caught (seed 100).
 
-| Injected bug | Detected by |
+| Bug I added | Caught by |
 |---|---|
 | No forwarding from MEM to operand A | `test_alu`, `test_rand` |
 | No load-use stall | `test_mem`, `test_rand` |
@@ -122,13 +91,13 @@ Six bugs were injected into the RTL with `` `ifdef `` to check that the testbenc
 | `LB` without sign extension | `test_lb` |
 | No flush on a taken branch | `test_branch`, `test_rand` |
 
-The random tests first missed two of these. `SUB` was missed because its second operand was always zero, which was fixed by reloading registers during the sequence. `LB` needed a directed test.
+At first my random tests missed two of them. For `SUB`, the second operand was always zero, so I changed the sequence to reload registers often. For `LB`, I had to write a directed test.
 
 ---
 
 ## Design Bugs Found and Fixed
 
-These were found by code review, compilation and directed probe tests before the UVM environment was built.
+I fixed these before building the UVM testbench. They came up during code review, compilation and small directed tests.
 
 - Missing `StallF` and `Branch` ports, and signals used before declaration
 - Register read returned the old value during writeback
@@ -142,7 +111,7 @@ These were found by code review, compilation and directed probe tests before the
 
 ## How to Run
 
-Expected layout: design files in `src/`, testbench files in `verf/`. Run from `verf/`:
+Keep the design files in `src/` and the testbench files in `verf/`, then run these from `verf/`:
 
 ```
 python regress.py
@@ -154,7 +123,7 @@ python bugs.py
 
 ## Known Limitations
 
-- Illegal instructions are not verified.
+- Illegal instructions are not checked.
 - Loads, stores and `JALR` use `x0` as the base register, so forwarding into an address is not tested.
 - Only aligned memory accesses, within 512 bytes of data memory.
 - Branches and jumps go forward only, so loops are not tested.
@@ -162,7 +131,8 @@ python bugs.py
 
 ## Future Work
 
-- Remove the limitations above
+- Illegal instruction check: make the decoder ignore invalid encodings, and add a test to confirm that nothing gets written
+- Fix the other limitations listed above
 - Branch prediction, RV32M, caches and a bus interface
 
 ## References
