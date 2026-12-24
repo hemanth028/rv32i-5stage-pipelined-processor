@@ -97,7 +97,7 @@ At first my random tests missed two of them. For `SUB`, the second operand was a
 
 ## Design Bugs Found and Fixed
 
-I fixed these before building the UVM testbench. They came up during code review, compilation and small directed tests.
+I fixed these before building the UVM testbench. 
 
 - Missing `StallF` and `Branch` ports, and signals used before declaration
 - Register read returned the old value during writeback
@@ -107,19 +107,6 @@ I fixed these before building the UVM testbench. They came up during code review
 - Byte and halfword loads and stores did not work
 - Data memory had the wrong width and addressing
 
----
-
-## How to Run
-
-Keep the design files in `src/` and the testbench files in `verf/`, then run these from `verf/`:
-
-```
-python regress.py
-vsim -c -viewcov all.ucdb -do exclude.do
-python bugs.py
-```
-
----
 
 ## Known Limitations
 
