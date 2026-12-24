@@ -80,7 +80,7 @@ Excluding them does **not** mean illegal instructions are verified. I haven't ch
 
 ## Mutation Testing
 
-To check whether my testbench can really catch problems, I added six bugs to the RTL using `` `ifdef ``. The clean design passes and all six bugs were caught (seed 100).
+To check whether my testbench can really catch problems, I added six bugs to the RTL using `` `ifdef ``. The clean design passes and all six bugs were caught.
 
 | Bug I added | Caught by |
 |---|---|
@@ -113,7 +113,7 @@ I fixed these before building the UVM testbench.
 - Illegal instructions are not checked.
 - Loads, stores and `JALR` use `x0` as the base register, so forwarding into an address is not tested.
 - Only aligned memory accesses, within 512 bytes of data memory.
-- Branches and jumps go forward only, so loops are not tested.
+- Branches and jumps go forward only.
 - Register and memory contents are initialised by the testbench.
 
 ## Future Work
