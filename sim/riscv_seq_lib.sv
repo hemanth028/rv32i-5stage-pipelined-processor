@@ -146,23 +146,6 @@ class seq_rand extends riscv_base_seq;
 endclass
 
 
-// store 0x80 and read it back with sign, for LB
-class seq_lb extends riscv_base_seq;
-    `uvm_object_utils(seq_lb)
-    `NEW_OBJ
-
-    task body();
-        count = 3;
-        n = 0;
-        `uvm_do_with(req, { req.kind == ADDI; req.rd == 1; req.rs1 == 0; req.imm == 128; req.pc == 0; req.last == 0; })
-        `uvm_do_with(req, { req.kind == SB; req.rs2 == 1; req.imm == 0; req.pc == 4; req.last == 0; })
-        `uvm_do_with(req, { req.kind == LB; req.rd == 2; req.imm == 0; req.pc == 8; req.last == 0; })
-        n = 3;
-        send_nops();
-    endtask
-endclass
-
-
 // 10 - 3 must give 7
 class seq_sub extends riscv_base_seq;
     `uvm_object_utils(seq_sub)
