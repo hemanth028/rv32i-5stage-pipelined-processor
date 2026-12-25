@@ -53,8 +53,6 @@ module inst_mem(
         $display("Instruction memory loaded");
     end
 
-    assign RD = (A[31:2] < DEPTH) ?
-                instr[A[31:2]] :
-                32'h00000013;      // NOP if PC exceeds memory
+    assign RD = (A[31:2] < DEPTH) ?instr[A[31:2]] :32'h00000013;      // NOP if PC exceeds memory
 
 endmodule
